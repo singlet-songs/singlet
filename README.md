@@ -32,7 +32,7 @@ On the Sing screen, tap **Record take**. You get a count-in, then the song plays
 
 **Share recording** makes a WAV audio file of you and the chords together, or just you.
 
-Takes stay on the device where they were recorded, and are not included in the backup file. The microphone needs a secure (https) page, which GitHub Pages provides.
+A take can run for up to 6 minutes. Takes stay on the device where they were recorded, and are not included in the backup file. The microphone needs a secure (https) page, which GitHub Pages provides.
 
 ## Computer keys
 
