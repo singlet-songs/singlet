@@ -34,6 +34,12 @@ On the Sing screen, tap **Record take**. You get a count-in, then the song plays
 
 A take can run for up to 6 minutes. Takes stay on the device where they were recorded, and are not included in the backup file. The microphone needs a secure (https) page, which GitHub Pages provides.
 
+## Visit counter
+
+The public page counts visits with [GoatCounter](https://www.goatcounter.com), which uses no cookies. It counts page visits and four actions: recorded a loop, played a song, recorded a take, shared a recording. It never sends songs, song names or recordings.
+
+It only runs on `singlet-songs.github.io`. Copies of this code do not count anywhere.
+
 ## Computer keys
 
 | Key | Does |
