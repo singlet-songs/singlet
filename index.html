@@ -685,29 +685,33 @@ function voiceOff(t,later){const m=MIC;if(!m.src)return;const x=Math.max(t,A.cur
 const voiceCheck=()=>{if(MIC.src&&clash())voiceOff(A.currentTime)};
 async function loadTake(){const k=S.take,m=MIC;if(!k){m.pcm=m.buf=null;m.id=m.lost='';return}if(m.id===k.id||m.lost===k.id)return;m.pcm=m.buf=null;m.id='';
  let v=null;try{v=await takes.get(k.id)}catch{}if(S.take?.id!==k.id)return;if(v?.pcm){m.pcm=new Int16Array(v.pcm);m.rate=v.rate;m.id=k.id;m.lost=''}else m.lost=k.id;if($('takeDlg').open)takeUI()}
+const plain=x=>gist({...x,take:null}),savedAs=()=>songs.find(x=>{try{return x.id===S.id&&plain(x)===plain(S)}catch{}});
+// if the song on screen is the saved one, its saved copy gets the take too
+function keepTake(){keep();const o=savedAs();if(o){if(S.take)o.take=clone(S.take);else delete o.take;stash()}return!!o}
+const wanted=i=>[S,LS.get('sixchord-prev'),...songs].some(x=>x?.take?.id===i),drop=i=>{if(i&&!wanted(i))takes.del(i).catch(()=>{})};
 const tellTake=t=>$('takeMsg').textContent=t;
 function takeUI(){const k=S.take,c=clash();$('takeInfo').textContent=k?(MIC.lost===k.id?'The sound of this take is not on this device. Takes stay where they were recorded.':c||`${Math.floor(k.dur/60)}:${String(Math.floor(k.dur%60)).padStart(2,'0')} long. It is kept on this device only.`):'Play the whole song and record yourself over it: your voice, or an instrument. You get a count-in first.';
- $('takeCtl').hidden=!k;$('takePlay').hidden=!k;$('takeRec').textContent=k?'Record again':'Record';$('takeRec').style.gridColumn=k?'':'1/-1';$('takeRec').disabled=MIC.busy;if(!k)return;
+ $('takeCtl').hidden=!k;$('takePlay').hidden=!k;$('takeRec').textContent=k?'Record again':'Record';$('takeRec').style.gridColumn=k?'':'1/-1';delete $('takeRec').dataset.sure;if(!k)return void busyUI();
  $$('#takeOn button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.o===(k.on?1:0)));$('takeVol').value=k.vol;$('nudgeNow').textContent=k.nudge?`${Math.abs(k.nudge)} ms ${k.nudge<0?'earlier':'later'}`:'As recorded';$('takePlay').disabled=!songHas();shareUI()}
 const lock=b=>$$('#app>header,#strip,#sing>.big,#sing>.row,#swi,#sing>.two:last-child').forEach(e=>e.inert=b);
-on('micBtn',()=>{tellTake('');takeUI();$('takeDlg').showModal()});
+on('micBtn',()=>{tellTake('');delete $('takeDel').dataset.sure;$('takeDel').textContent='Delete take';takeUI();$('takeDlg').showModal()});
 on('takePlay',()=>{T.on?halt():playSong()});
-on('takeOn',b=>{S.take.on=+b.dataset.o;if(!S.take.on&&A)voiceOff(A.currentTime);takeUI();keep()});
-$('takeVol').addEventListener('input',e=>{if(!S.take)return;S.take.vol=+e.target.value;if(A)bus.voice.gain.setTargetAtTime(S.take.gain*S.take.vol**1.5*1.4,A.currentTime,.02);keep()});
+on('takeOn',b=>{S.take.on=+b.dataset.o;if(!S.take.on&&A)voiceOff(A.currentTime);takeUI();keepTake()});
+$('takeVol').addEventListener('input',e=>{if(!S.take)return;S.take.vol=+e.target.value;if(A)bus.voice.gain.setTargetAtTime(S.take.gain*S.take.vol**1.5*1.4,A.currentTime,.02);keepTake()});
 on('nudge',b=>{const k=S.take,m=MIC,d=+b.dataset.n,n=Math.max(-600,Math.min(600,k.nudge+d));if(n===k.nudge)return;const by=(n-k.nudge)/1000;k.nudge=n;if(!k.heard)LS.set('sixchord-nudge',n);
- if(m.src&&T.on){const t=A.currentTime+.02,beat=(m.off+(t-m.t)-k.pre+k.nudge/1000-by)*S.bpm/60;voiceOff(t);voiceTo(t,beat)}takeUI();keep()});
+ if(m.src&&T.on){const t=A.currentTime+.02,beat=(m.off+(t-m.t)-k.pre+k.nudge/1000-by)*S.bpm/60;voiceOff(t);voiceTo(t,beat)}takeUI();keepTake()});
 let sureT=0;const twice=(b,label,f)=>{if(b.dataset.sure){delete b.dataset.sure;clearTimeout(sureT);f();return}b.dataset.sure=1;const was=b.textContent;b.textContent=label;sureT=setTimeout(()=>{delete b.dataset.sure;b.textContent=was},3000)};
-on('takeDel',b=>twice(b,'Tap again to delete',()=>{b.textContent='Delete take';halt(true);delete S.take;MIC.pcm=MIC.buf=null;MIC.id='';keep();takeUI();singUI();tellTake('Take deleted.')}));
+on('takeDel',b=>twice(b,'Tap again to delete',()=>{b.textContent='Delete take';halt();const i=S.take?.id;delete S.take;MIC.pcm=MIC.buf=null;MIC.id='';SH.file=null;keepTake();drop(i);takeUI();singUI();tellTake(wanted(i)?'Take removed from this song. Another saved copy still has it.':'Take deleted.')}));
 on('takeRec',b=>{if(S.take&&MIC.lost!==S.take.id)twice(b,'Tap again to replace it',recTake);else recTake()});
 async function recTake(){const m=MIC;if(m.busy||m.on)return;if(!songHas()){tellTake('Record some chords first, then sing over them.');return}
- m.busy=true;audio();halt(true);tellTake('Waiting for the microphone…');takeUI();let st=null;
+ const song=S;m.busy=true;audio();halt();tellTake('Waiting for the microphone…');takeUI();let st=null;
  try{try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch{}
   // plain sound: the phone's own voice clean-up would cut the song out, and pieces of the singing with it
   st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  if(A.state!=='running')await Promise.race([A.resume(),new Promise((_,n)=>setTimeout(()=>n({name:'Asleep'}),3000))]);if(document.hidden)throw{name:'Hidden'};m.tap=await tapIn(st)}
+  if(A.state!=='running')await Promise.race([A.resume(),new Promise((_,n)=>setTimeout(()=>n({name:'Asleep'}),3000))]);const gone=()=>{if(document.hidden||!$('takeDlg').open||S!==song)throw{name:'Hidden'}};gone();m.tap=await tapIn(st);try{gone()}catch(e){m.tap.end();m.tap=null;throw e}}
  catch(e){st?.getTracks().forEach(t=>t.stop());playback();m.busy=false;takeUI();tellTake({NotAllowedError:blocked(),NotFoundError:'No microphone was found.',NotReadableError:'Another app is using the microphone. Close it, then try again.',Asleep:'The sound did not start. Tap Record again.',Hidden:''}[e?.name]??'The microphone could not start. Try again.');return}
  m.stream=st;m.busy=false;$('takeDlg').close();if(view!=='sing')$$('#view button')[1].click();
- m.arm=true;playSong();m.arm=false;m.on=true;m.zero=timeAt(0);m.beat=60/S.bpm;m.sig=songSig();m.bpm=S.bpm;m.key=S.key;m.bar=M().b;lock(true);singUI();
+ m.song=S;m.arm=true;playSong();m.arm=false;m.on=true;m.zero=timeAt(0);m.beat=60/S.bpm;m.sig=songSig();m.bpm=S.bpm;m.key=S.key;m.bar=M().b;lock(true);singUI();
  st.getAudioTracks()[0].addEventListener('ended',()=>{if(m.on&&m.stream===st)T.on?halt():endTake()})}
 const phone=/iP(hone|od|ad)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 function blocked(){if(!phone)return'Singlet is not allowed to use the microphone. Turn it on for this page in your browser settings, then try again.';const u=navigator.userAgent,n=/CriOS/.test(u)?'Chrome':/FxiOS/.test(u)?'Firefox':/EdgiOS/.test(u)?'Edge':'';
@@ -732,7 +736,7 @@ function findClicks(x,sr,at,lo,hi){const n=Math.floor(sr*.025),out=[],W=[1500,10
 const say2=t=>{takeUI();tellTake(t);if(!$('takeDlg').open)$('takeDlg').showModal()};
 function endTake(){const m=MIC;if(!m.on)return;m.on=false;clearTimeout(m.timer);const d=m.tap,past=A.currentTime-m.zero;d.end();m.stream.getTracks().forEach(t=>t.stop());m.stream=m.tap=null;playback();lock(false);m.level=0;setTimeout(()=>{loopUI();singUI()},0);
  if(past<.5){say2(S.take?'Stopped before the song began. Your last take is still here.':'Stopped before the song began, so nothing was recorded.');return}
- m.busy=true;say2('Getting your take ready…');setTimeout(async()=>{let msg='';try{msg=await makeTake(d)}catch{msg='Something went wrong with that take. Try again.'}m.busy=false;say2(msg);singUI()},60)}
+ m.busy=true;say2('Getting your take ready…');const song=m.song;setTimeout(async()=>{let msg='';try{if(S===song)msg=await makeTake(d)}catch{msg='Something went wrong with that take. Try again.'}m.busy=false;if(S===song)say2(msg);else{takeUI();if(m.lost&&m.lost===S.take?.id){m.lost='';loadTake()}}singUI()},60)}
 async function makeTake(d){const m=MIC,sr=A.sampleRate,pcm=new Int16Array(d.n);let o=0;for(const q of d.mic){pcm.set(q,o);o+=q.length}
  const len=Math.min(pcm.length,Math.ceil(sr*9)),x=new Float32Array(len),ref=new Float32Array(len);for(let i=0;i<len;i++)x[i]=pcm[i]/32768;o=0;for(const q of d.ref){if(o>=len)break;ref.set(q.subarray(0,len-o),o);o+=q.length}
  const at=[];for(let k=-m.ci;k<0;k++)at.push([m.zero+k*m.beat-d.t0,k%m.bar===0]);
@@ -743,14 +747,15 @@ async function makeTake(d){const m=MIC,sr=A.sampleRate,pcm=new Int16Array(d.n);l
  const pct=(z,q)=>z.slice().sort((p,q)=>p-q)[Math.floor(z.length*q)]||0,loud=pct(E,.9),holes=E.filter(v=>v<1.2e-4).length/Math.max(1,E.length);
  if(loud<1.5e-4)return(S.take?'The microphone picked up nothing, so your last take is still here. ':'The microphone picked up nothing. ')+'Check it is not covered or switched off, then try again.';
  let peak=0;for(let i=Math.max(0,Math.floor(pre*sr));i<pcm.length;i++){const v=Math.abs(pcm[i]);if(v>peak)peak=v}
- const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),gain=Math.max(.3,Math.min(30,.16/loud,1.1/(peak/32768)));let kept=true;try{await takes.put({id,at:Date.now(),rate:sr,pcm:pcm.buffer})}catch{kept=false}
- S.take={id,bpm:m.bpm,key:m.key,sig:m.sig,pre,dur:Math.max(0,pcm.length/sr-pre),gain,vol:.8,nudge:heard?0:Math.max(-600,Math.min(600,+LS.get('sixchord-nudge')||0)),on:1,heard:heard?1:0};m.id=id;m.lost='';m.pcm=pcm;m.rate=sr;m.buf=null;keep();
+ const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),gain=Math.max(.3,Math.min(30,.16/loud,1.1/(peak/32768)));const old=S.take?.id;
+ S.take={id,bpm:m.bpm,key:m.key,sig:m.sig,pre,dur:Math.max(0,pcm.length/sr-pre),gain,vol:.8,nudge:heard?0:Math.max(-600,Math.min(600,+LS.get('sixchord-nudge')||0)),on:1,heard:heard?1:0};m.id=id;m.lost='';m.pcm=pcm;m.rate=sr;m.buf=null;SH.file=null;const inSong=keepTake();drop(old);let kept=true;try{await takes.put({id,at:Date.now(),rate:sr,pcm:pcm.buffer})}catch{kept=false}
  m.last={heard,lag,sure:b.sure,lead:b.lead,own,loud,holes,ratio:pct(R,.75),worklet:d.slop<.1};
- return(holes>.15?'Your phone cut parts of your take to take the synth out. Try again with headphones.':heard&&R.length&&pct(R,.75)<2.2?'The microphone picked up more synth than you. Get closer to the phone, or use headphones.':loud<.0025?'You came out very quiet. Get closer to the phone, or use headphones.':heard?'Take recorded. Tap Play with song to hear it.':'Take recorded. If it sounds early or late, use the Timing buttons while it plays.')+(kept?'':' There is no room to keep it on this device, so it will be lost when you close the page.')}
+ return(holes>.15?'Your phone cut parts of your take to take the synth out. Try again with headphones.':heard&&R.length&&pct(R,.75)<2.2?'The microphone picked up more synth than you. Get closer to the phone, or use headphones.':loud<.0025?'You came out very quiet. Get closer to the phone, or use headphones.':heard?'Take recorded. Tap Play with song to hear it.':'Take recorded. If it sounds early or late, use the Timing buttons while it plays.')+(kept?inSong?'':' Save the song to keep it.':' There is no room to keep it on this device, so it will be lost when you close the page.')}
 /* ---------- sharing: the whole song is played into a file, much faster than real time ---------- */
 const SH={what:'all',busy:false,file:null,key:'',done:0};
 const shareKey=()=>SH.what+gist(S)+JSON.stringify(S.vol)+S.reg;
-function shareUI(){$$('#shareWhat button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===SH.what));const b=$('shareBtn'),gone=!S.take||MIC.id!==S.take.id;b.disabled=SH.busy||gone;b.textContent=SH.busy?`Getting it ready… ${Math.round(SH.done*100)}%`:SH.file&&SH.key===shareKey()?'Ready. Tap to share':'Share recording'}
+const busyUI=()=>{$('takeRec').disabled=$('takeDel').disabled=MIC.busy||SH.busy};
+function shareUI(){busyUI();$$('#shareWhat button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===SH.what));const b=$('shareBtn'),gone=!S.take||MIC.id!==S.take.id;b.disabled=SH.busy||gone;b.textContent=SH.busy?`Getting it ready… ${Math.round(SH.done*100)}%`:SH.file&&SH.key===shareKey()?'Ready. Tap to share':'Share recording'}
 // everything the player keeps track of, so a silent copy can run beside the real one
 const grab=()=>({A,out,end,bus,noise,organWave,verb,S,sel,clock,live,held,take,open,lastC,T:{wake:null,...T},act:[...active],m:[MIC.src,MIC.g,MIC.t,MIC.off]});
 function give(v){({A,out,end,bus,noise,organWave,verb,S,sel,clock,live,held,take,open,lastC}=v);Object.assign(T,v.T);active.clear();v.act.forEach(h=>active.add(h));[MIC.src,MIC.g,MIC.t,MIC.off]=v.m}
@@ -774,7 +779,7 @@ async function hand(f){if(matchMedia('(pointer:coarse)').matches&&navigator.canS
 on('shareWhat',b=>{SH.what=b.dataset.w;shareUI()});
 on('shareBtn',async()=>{if(SH.busy||!S.take||MIC.id!==S.take.id)return;const key=shareKey();if(SH.file&&SH.key===key){tellTake(await hand(SH.file));return}
  if(SH.what==='all'){const c=clash();if(c){tellTake(c);return}}
- halt(true);SH.busy=true;SH.done=0;SH.file=null;tellTake('');shareUI();let ok=true,long=false;const sr=SH.what==='all'?mixRate():MIC.rate,nm=(S.name.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim()||'Singlet song')+(SH.what==='all'?'':' take only')+'.wav';
+ halt();SH.busy=true;SH.done=0;SH.file=null;tellTake('');shareUI();let ok=true,long=false;const sr=SH.what==='all'?mixRate():MIC.rate,nm=(S.name.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim()||'Singlet song')+(SH.what==='all'?'':' take only')+'.wav';
  try{await new Promise(f=>setTimeout(f,30));let x;if(SH.what==='all'){try{if(!OfflineAudioContext.prototype.suspend)throw 0;x=await mixdown(true)}catch{x=await mixdown(false)}}else x=solo();SH.file=new File([wav(x,sr)],nm,{type:'audio/wav'});SH.key=key}catch(e){ok=false;long=e?.message==='long'}
  SH.busy=false;const same=ok&&SH.key===shareKey();shareUI();if(!ok){tellTake(long?'This browser cannot mix a song this long. Try Safari or Chrome, or share Just you.':'That did not work. Close other apps and try again.');return}
  if(!same)return;if(navigator.userActivation?.isActive||!matchMedia('(pointer:coarse)').matches)tellTake(await hand(SH.file));else tellTake('Your recording is ready. Tap the button to share it.')});
@@ -824,7 +829,7 @@ $('backFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!
 let sure='',gone=LS.get('sixchord-gone');if(!Array.isArray(gone))gone=[];
 on('list',async b=>{const {id,del,prev}=b.dataset;if(prev){const p=LS.get('sixchord-prev');halt(true);try{localStorage.removeItem('sixchord-prev')}catch{}guard();adopt(p);mods=[];all();keep();$('songDlg').close();return}if(id){const s=songs.find(x=>x.id===id);if(!s)return;halt(true);guard();adopt(s);delete S.at;delete S.synced;sel=1;mods=[];all();keep();$('songDlg').close();return}
  if(sure!==del){sure=del;b.textContent='Sure?';setTimeout(()=>{if(sure===del){sure='';listUI()}},3000);return}
- sure='';gone.push(del);LS.set('sixchord-gone',gone.slice(-200));songs=songs.filter(x=>x.id!==del);if(S.id===del)S.id='';stash();keep();listUI();if(db)try{await db.doc('data/users/'+uid+'/'+del).delete()}catch{say('Deleted here. The online copy will go next time you open Singlet online.')}});
+ sure='';gone.push(del);LS.set('sixchord-gone',gone.slice(-200));const voice=songs.find(x=>x.id===del)?.take?.id;songs=songs.filter(x=>x.id!==del);if(S.id===del)S.id='';stash();keep();listUI();drop(voice);if(db)try{await db.doc('data/users/'+uid+'/'+del).delete()}catch{say('Deleted here. The online copy will go next time you open Singlet online.')}});
 (async()=>{try{const [d,u]=await Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]);if(!d||!u)return;uid=await u.id();if(!uid)return;db=d;
  d.collection('data/users/'+uid).onSnapshot(s=>{for(const x of s.docs)if(gone.includes(x.id)&&!s.metadata?.fromCache)db.doc('data/users/'+uid+'/'+x.id).delete().catch(()=>{});
   const got=s.docs.map(x=>{let v={};try{v=x.data();v=v.json?JSON.parse(v.json):clone(v)}catch{}return{...v,id:x.id,synced:1}}).filter(x=>Array.isArray(x.slots)&&!gone.includes(x.id)),ids=new Set(got.map(x=>x.id)),full=!s.metadata?.fromCache;
