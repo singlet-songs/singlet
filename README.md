@@ -30,6 +30,8 @@ Songs are saved in the browser on the device you use. They are not uploaded anyw
 
 On the Sing screen, tap **Record take**. You get a count-in, then the song plays while you sing or play over it. It is set up for the phone's own speaker, and suggests headphones if a take does not come out well.
 
+**Share recording** makes a WAV audio file of you and the chords together, or just you.
+
 Takes stay on the device where they were recorded, and are not included in the backup file. The microphone needs a secure (https) page, which GitHub Pages provides.
 
 ## Computer keys
