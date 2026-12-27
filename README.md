@@ -11,6 +11,7 @@ A six chord synth for your phone. Pick a key, get its six main chords, build a s
 - Records loops of 2, 4 or 8 bars into Intro, Verse, Chorus, Bridge and Loop
 - Plays in 2/4, 3/4, 4/4, 5/4, 6/8 and 12/8, with drum patterns for each
 - Plays the whole song in order, hands free, on the Sing screen
+- Records one take from the microphone over the whole song, and plays it back in time
 - Comes in seven looks
 
 ## Run it
@@ -24,6 +25,12 @@ On an iPhone, open the page in Safari and use **Share**, then **Add to Home Scre
 ## Your songs
 
 Songs are saved in the browser on the device you use. They are not uploaded anywhere, and they do not move between devices or web addresses by themselves. Browsers can clear saved data, so use **Back up songs** in the Songs menu to keep a copy, and **Load a backup** to open it elsewhere.
+
+## Recording yourself
+
+On the Sing screen, tap **Record take**. You get a count-in, then the song plays while you sing or play over it. It is set up for the phone's own speaker, and suggests headphones if a take does not come out well.
+
+Takes stay on the device where they were recorded, and are not included in the backup file. The microphone needs a secure (https) page, which GitHub Pages provides.
 
 ## Computer keys
 
