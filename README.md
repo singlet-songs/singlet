@@ -1,5 +1,7 @@
 # Singlet
 
+**Songs by you**
+
 A six chord synth for your phone. Pick a key, get its six main chords, build a song and sing over it.
 
 ## What it does
